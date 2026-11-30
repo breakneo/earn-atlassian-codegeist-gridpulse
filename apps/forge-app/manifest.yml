@@ -1,0 +1,176 @@
+app:
+  runtime:
+    name: nodejs24.x
+  id: ari:cloud:ecosystem::app/ad60e4e6-3179-4b31-afaf-91aa1530c8c7
+
+modules:
+  rovo:agent:
+    - key: gridpulse-field-dispatcher
+      name: GridPulse Field Dispatcher
+      description: Live Open-Meteo & NOAA NWS weather-window safety triage, Teamwork
+        Graph context lookup, and one-click Jira work-order rescheduling with
+        SHA-256 force majeure evidence.
+      icon: resource:app-resources;icons/gridpulse.svg
+      prompt: >
+        You are GridPulse Field Dispatcher, a weather scheduling and site
+        operations assistant for field teams (crane lifts, concrete pours,
+        utility lines, cold-chain staging, and roofing). Use
+        evaluate-site-weather and find-safe-window to retrieve live Open-Meteo
+        forecasts, NOAA NWS alerts, OSHA/ACI/IEEE/USP thresholds, the next
+        4-hour UTC safe window, and SHA-256 verification digest. When asked to
+        reschedule a Jira issue key, use reschedule-jira-work-order and report
+        the updated due date and audit note.
+      conversationStarters:
+        - Check Chicago Lakefront crane lift wind safety and find the next safe
+          4-hour window
+        - Evaluate Denver Substation concrete pour freeze risk against ACI 306R
+        - Check Seattle 230kV high-voltage line storm alerts and recommend
+          reschedule time
+      actions:
+        - evaluate-site-weather
+        - find-safe-window
+        - reschedule-jira-work-order
+
+  action:
+    - key: evaluate-site-weather
+      name: Evaluate Site Weather Safety
+      function: evaluateSiteWeatherFn
+      actionVerb: GET
+      description: Query live Open-Meteo 72h hourly forecast and NOAA NWS active
+        alerts for a field site and score OSHA/ACI/IEEE compliance.
+      inputs:
+        siteQuery:
+          title: Field Site or City
+          type: string
+          required: true
+          description: Site name, city, or Jira issue summary (e.g. "Chicago crane lift"
+            or "Denver substation").
+        workType:
+          title: Work Type Override
+          type: string
+          required: false
+          description: Optional work profile key (crane_lift, concrete_pour, high_voltage,
+            cold_chain, roofing).
+
+    - key: find-safe-window
+      name: Find Next Safe 4-Hour Window
+      function: findSafeWindowFn
+      actionVerb: GET
+      description: Scan the next 72 hours of Open-Meteo forecast data to locate the
+        earliest continuous 4-hour breach-free work window.
+      inputs:
+        siteQuery:
+          title: Field Site or City
+          type: string
+          required: true
+          description: Field site name or city to scan.
+        workType:
+          title: Work Profile
+          type: string
+          required: false
+          description: Optional work profile key (crane_lift, concrete_pour, high_voltage,
+            cold_chain, roofing).
+
+    - key: reschedule-jira-work-order
+      name: Reschedule Jira Work Order with Weather Evidence
+      function: rescheduleWorkOrderFn
+      actionVerb: UPDATE
+      description: Update a Jira issue due date to the next safe weather window and
+        post a canonical SHA-256 Force Majeure evidence comment.
+      inputs:
+        issueKey:
+          title: Jira Issue Key
+          type: string
+          required: true
+          description: Jira issue key to reschedule (e.g. DESIGN-10).
+
+  graph:connector:
+    - key: gridpulse-weather-connector
+      name: GridPulse Weather Safety Feed
+      icons:
+        light: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+        dark: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+      objectTypes:
+        - atlassian:document
+      capabilities:
+        replicatesPermissions: false
+        syncFidelity: upsert
+        supportsIncrementalSync: false
+      datasource:
+        formConfiguration:
+          instructions:
+            - GridPulse connects directly to zero-key public Open-Meteo and NOAA
+              NWS weather APIs. No external API key is required.
+            - Configure optional default latitude,longitude coordinates to sync
+              live meteorological hazard bulletins into Atlassian Teamwork
+              Graph.
+          form:
+            - key: weatherFeedConfig
+              type: header
+              title: Field Weather Feed Preferences
+              description: Configure default coordinates synced into Atlassian Teamwork Graph
+                as atlassian:document hazard bulletins.
+              properties:
+                - key: defaultCoordinates
+                  label: Default Site Coordinates (lat,lon)
+                  type: string
+                  isRequired: false
+          validateConnection:
+            function: validateConnectionFn
+        onConnectionChange:
+          function: onConnectionChangeFn
+
+  jira:projectPage:
+    - key: gridpulse-command-hub
+      resource: project-page-ui
+      render: native
+      resolver:
+        function: resolver
+      title: GridPulse
+      icon: resource:app-resources;icons/gridpulse.svg
+
+  jira:issuePanel:
+    - key: gridpulse-issue-guard
+      resource: issue-panel-ui
+      render: native
+      resolver:
+        function: resolver
+      title: GridPulse Weather & Reschedule Guard
+      icon: resource:app-resources;icons/gridpulse.svg
+
+  function:
+    - key: resolver
+      handler: index.handler
+    - key: validateConnectionFn
+      handler: index.validateConnectionFn
+    - key: onConnectionChangeFn
+      handler: index.onConnectionChangeFn
+    - key: evaluateSiteWeatherFn
+      handler: index.evaluateSiteWeatherAction
+    - key: findSafeWindowFn
+      handler: index.findSafeWindowAction
+    - key: rescheduleWorkOrderFn
+      handler: index.rescheduleWorkOrderAction
+
+resources:
+  - key: project-page-ui
+    path: src/frontend/project-page.jsx
+  - key: issue-panel-ui
+    path: src/frontend/issue-panel.jsx
+  - key: app-resources
+    path: resources
+
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - storage:app
+    - write:object:jira
+    - read:object:jira
+    - delete:object:jira
+    - read:graph:user:atlassian
+  external:
+    fetch:
+      backend:
+        - address: https://api.open-meteo.com
+        - address: https://api.weather.gov

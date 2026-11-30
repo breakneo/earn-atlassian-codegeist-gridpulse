@@ -1,0 +1,16 @@
+{
+  "name": "earn-atlassian-codegeist-gridpulse",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "GridPulse — Field Weather Safety Scheduling, Force Majeure Audit Trails & Teamwork Graph Intelligence for Atlassian Jira & Rovo (Codegeist 2026).",
+  "scripts": {
+    "sync:core": "node scripts/sync-core.mjs",
+    "sync:core:check": "node scripts/sync-core.mjs --check",
+    "test": "node --test tests/core-engine.test.js",
+    "test:live": "node --test tests/live-weather-smoke.test.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
