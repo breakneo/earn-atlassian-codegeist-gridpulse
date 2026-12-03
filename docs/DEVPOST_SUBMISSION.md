@@ -1,5 +1,6 @@
 # GridPulse — Atlassian Codegeist 2026 Devpost Submission Kit
 
+> **Submission Status**: `SUBMITTED` (`5/5 steps done`) — https://devpost.com/software/gridpulse-imr1cq  
 > **Submission Track**: `Apps for Specialized Industries`  
 > **Bonus Prize Category**: `Best apps with Teamwork Graph integration`  
 > **Forge App ID**: `ari:cloud:ecosystem::app/ad60e4e6-3179-4b31-afaf-91aa1530c8c7`  
